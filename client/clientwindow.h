@@ -26,6 +26,10 @@ public:
     explicit ClientWindow(const QString &ip, const QString &port,
                           const QString &nick, QWidget *parent = nullptr);
 
+    // 调试用：把关键控件的全局坐标/尺寸吐出来（--geo 时写到 geo.txt）
+    QString geoDump() const;
+    void setGeoDump(bool on) { m_geoDump = on; }
+
 private slots:
     void onLoginClicked();
     void onConnected();
@@ -66,6 +70,7 @@ private:
     quint16      m_port = 12345;
     bool         m_loggedIn = false;
     bool         m_connecting = false;
+    bool         m_geoDump = false;
 };
 
 #endif // CLIENTWINDOW_H

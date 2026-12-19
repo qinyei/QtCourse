@@ -3,6 +3,8 @@
 #include <QApplication>
 #include <QStringList>
 #include <QStyleFactory>
+#include <QFile>
+#include <QTimer>
 
 int main(int argc, char *argv[])
 {
@@ -33,11 +35,27 @@ int main(int argc, char *argv[])
         else if (a.startsWith(QStringLiteral("--h="))) winH = a.mid(4).toInt();
     }
 
+    bool dumpGeo = false;
+    for (int i = 1; i < args.size(); ++i)
+        if (args.at(i) == QStringLiteral("--geo"))
+            dumpGeo = true;
+
     ClientWindow w(ip, port, nick);
+    w.setGeoDump(dumpGeo);
     if (winW > 0 && winH > 0)
         w.resize(winW, winH);
     if (winX >= 0 && winY >= 0)
         w.move(winX, winY);
     w.show();
+
+    if (dumpGeo) {
+        QTimer::singleShot(600, [&w]() {
+            QFile f(QCoreApplication::applicationDirPath() + "/geo.txt");
+            if (f.open(QIODevice::WriteOnly)) {
+                f.write(w.geoDump().toUtf8());
+            }
+        });
+    }
+
     return app.exec();
 }

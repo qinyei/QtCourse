@@ -1,5 +1,7 @@
 #include "clientwindow.h"
 
+#include <QCoreApplication>
+
 #include "chatprotocol.h"
 
 #include <QDateTime>
@@ -16,6 +18,8 @@
 #include <QTextBrowser>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QWidget>
+#include <QFile>
 
 static const char *kStudentName = "廖鑫宇";
 static const char *kStudentId   = "2024414290321";
@@ -238,6 +242,13 @@ void ClientWindow::onConnected()
     m_socket->flush();
 
     m_stack->setCurrentIndex(1);
+    if (m_geoDump) {
+        QTimer::singleShot(300, this, [this]() {
+            QFile f(QCoreApplication::applicationDirPath() + "/geo.txt");
+            if (f.open(QIODevice::WriteOnly))
+                f.write(geoDump().toUtf8());
+        });
+    }
     m_tipLabel->setText(QStringLiteral("已以「%1」登录（%2:%3）").arg(m_nick, m_host).arg(m_port));
     m_msgView->clear();
     m_userList->clear();
@@ -353,9 +364,15 @@ void ClientWindow::handleFrame(const QByteArray &line)
         const QString text = obj.value(QStringLiteral("text")).toString();
         appendLine(QStringLiteral("<span style='color:#c62828;'>[服务器] %1</span>")
                        .arg(text.toHtmlEscaped()));
-        // 登录阶段被拒绝（昵称占用等）：退回登录页并说明原因
+        // 登录阶段被拒绝（昵称占用等）：退回登录页并说明原因（标题不要写成「连接已断开」）
         if (!m_nick.isEmpty() && m_userList->count() == 0) {
-            goLogin(text);
+            m_loggedIn = false;
+            m_connecting = false;
+            m_stack->setCurrentIndex(0);
+            m_loginBtn->setEnabled(true);
+            m_loginHint->setText(text);
+            m_loginHint->show();
+            QMessageBox::warning(this, QStringLiteral("登录被拒绝"), text);
         }
         return;
     }
@@ -434,4 +451,23 @@ void ClientWindow::onQuitClicked()
     m_stack->setCurrentIndex(0);
     m_loginHint->setText(QStringLiteral("已退出聊天室。"));
     m_loginHint->show();
+}
+
+QString ClientWindow::geoDump() const
+{
+    auto line = [](const QString &name, const QWidget *w) {
+        const QPoint p = w->mapToGlobal(QPoint(0, 0));
+        return QStringLiteral("%1 x=%2 y=%3 w=%4 h=%5")
+            .arg(name).arg(p.x()).arg(p.y()).arg(w->width()).arg(w->height());
+    };
+    QStringList out;
+    out << line(QStringLiteral("window"), this)
+        << line(QStringLiteral("input"), m_input)
+        << line(QStringLiteral("send"), m_sendBtn)
+        << line(QStringLiteral("quit"), m_quitBtn)
+        << line(QStringLiteral("userlist"), m_userList)
+        << line(QStringLiteral("msgview"), m_msgView)
+        << line(QStringLiteral("loginBtn"), m_loginBtn)
+        << line(QStringLiteral("nickEdit"), m_nickEdit);
+    return out.join(QChar(10));
 }
