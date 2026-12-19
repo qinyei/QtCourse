@@ -1,0 +1,5 @@
+build/
+*.o
+*.user
+*.pro.user
+__pycache__/
